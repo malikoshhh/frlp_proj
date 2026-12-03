@@ -1,0 +1,29 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Clojure / Leiningen
+target/
+.lein-*
+.nrepl-port
+.cpcache/
+.calva/
+.clj-kondo/.cache/
+.lsp/.cache/
+pom.xml
+pom.xml.asc
+
+# ClojureScript / Node
+node_modules/
+.shadow-cljs/
+client/public/js/
+
+# Prolog
+*.qlf
+
+# Misc
+*.log
+.env
