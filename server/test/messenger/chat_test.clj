@@ -39,7 +39,7 @@
         (is (= [:leave "книги" "Петя"] (:event (first (:events r)))))
         (is (= #{"вася" "петя"} (:to (first (:events r))))))
       (is (= :err (reply-type (chat/leave-room w "Петя"))))
-      (is (= [:users "книги" "Вася"] (:reply (chat/who-in-room w "Вася" "книги")))))))
+      (is (= [:users "книги" "Вася"] (:reply (chat/who-in-room w "Вася")))))))
 
 (deftest messages-test
   (let [w (world-with "Вася" "Петя" "Маша")]
@@ -63,15 +63,14 @@
         (is (= [:hist "книги"] [t room]))
         (is (= [["Петя" "привет"] ["Вася" "как дела"]]
                (map (juxt :from :text) msgs))))
-      (is (= 1 (count (last (:reply (chat/room-history w "Вася" nil 1))))))
-      (is (= :err (reply-type (chat/room-history w "Маша" "книги" 20)))))))
+      (is (= :err (reply-type (chat/room-history w "Маша")))))))
 
 (deftest history-limit-test
   (let [w (world-with "Вася")]
     (chat/create-room w "Вася" "флуд")
     (dotimes [i (+ chat/history-limit 50)]
       (chat/say w "Вася" (str i)))
-    (let [msgs (last (:reply (chat/room-history w "Вася" nil 1000)))]
+    (let [msgs (get @(:history w) "флуд")]
       (is (= chat/history-limit (count msgs)))
       (is (= "50" (:text (first msgs)))))))
 
@@ -110,7 +109,7 @@
                          (dotimes [j 5]
                            (chat/say w nick (str "msg" j))))))
     (let [[_ _ & members] (:reply (chat/who-in-room w "admin"))
-          msgs (last (:reply (chat/room-history w "admin" nil 1000)))]
+          msgs (get @(:history w) "общая")]
       (is (= 41 (count members)))
       (is (= 200 (count msgs)))
       (is (every? #(= 5 %) (vals (frequencies (map :from msgs))))))))

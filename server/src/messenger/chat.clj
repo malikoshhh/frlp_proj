@@ -100,20 +100,16 @@
                  {:reply [:ok (str "вы в комнате " (:name room))]
                   :events [(event (conj (:members room) k) :join (:name room) (:nick user))]})))))
 
-(defn leave-room
-  ([world nick] (leave-room world nick nil))
-  ([{:keys [users rooms] :as world} nick room-name]
-   (dosync
-    (let [k (->key nick)
-          user (get @users k)
-          rk (target-room user room-name)
-          room (get @rooms rk)]
-      (cond
-        (nil? user) not-logged-in
-        (nil? rk) (err "вы не в комнате")
-        (not (contains? (:members room) k)) (err (str "вы не в комнате " room-name))
-        :else {:reply [:ok (str "вы вышли из комнаты " (:name room))]
-               :events [(drop-member world k rk)]})))))
+(defn leave-room [{:keys [users rooms] :as world} nick]
+  (dosync
+   (let [k (->key nick)
+         user (get @users k)
+         rk (:current user)]
+     (cond
+       (nil? user) not-logged-in
+       (nil? rk) (err "вы не в комнате")
+       :else {:reply [:ok (str "вы вышли из комнаты " (get-in @rooms [rk :name]))]
+              :events [(drop-member world k rk)]}))))
 
 (defn say
   ([world nick text] (say world nick nil text))
@@ -155,31 +151,21 @@
 (defn room-list [{:keys [rooms]}]
   (apply reply :rooms (sorted-names (map :name (vals @rooms)))))
 
-(defn who-in-room
-  ([world nick] (who-in-room world nick nil))
-  ([{:keys [users rooms]} nick room-name]
-   (dosync
-    (let [user (get @users (->key nick))
-          rk (target-room user room-name)
-          room (get @rooms rk)]
-      (cond
-        (and (nil? room-name) (nil? user)) not-logged-in
-        (nil? rk) (err "вы не в комнате")
-        (nil? room) (err (str "нет комнаты " room-name))
-        :else (apply reply :users (:name room)
-                     (sorted-names (keep #(get-in @users [% :nick]) (:members room)))))))))
+(defn who-in-room [{:keys [users rooms]} nick]
+  (dosync
+   (let [user (get @users (->key nick))
+         room (get @rooms (:current user))]
+     (cond
+       (nil? user) not-logged-in
+       (nil? room) (err "вы не в комнате")
+       :else (apply reply :users (:name room)
+                    (sorted-names (map #(get-in @users [% :nick]) (:members room))))))))
 
-(defn room-history
-  ([world nick] (room-history world nick nil 20))
-  ([{:keys [users rooms history]} nick room-name n]
-   (dosync
-    (let [k (->key nick)
-          user (get @users k)
-          rk (target-room user room-name)
-          room (get @rooms rk)]
-      (cond
-        (nil? user) not-logged-in
-        (nil? rk) (err "вы не в комнате")
-        (nil? room) (err (str "нет комнаты " room-name))
-        (not (contains? (:members room) k)) (err (str "вы не в комнате " (:name room)))
-        :else (reply :hist (:name room) (vec (take-last (max n 0) (get @history rk)))))))))
+(defn room-history [{:keys [users rooms history]} nick]
+  (dosync
+   (let [user (get @users (->key nick))
+         rk (:current user)]
+     (cond
+       (nil? user) not-logged-in
+       (nil? rk) (err "вы не в комнате")
+       :else (reply :hist (get-in @rooms [rk :name]) (vec (take-last 20 (get @history rk))))))))
