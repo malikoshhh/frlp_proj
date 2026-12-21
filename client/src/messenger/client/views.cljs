@@ -5,6 +5,16 @@
             [messenger.client.state :as state]
             [messenger.client.store :as store]))
 
+(defonce dialog (r/atom nil))
+
+(defn- open-room! [room]
+  (reset! dialog nil)
+  (store/select-room! room))
+
+(defn- open-dialog! [nick]
+  (store/open-dialog! nick)
+  (reset! dialog (state/->key nick)))
+
 (defn- value [e]
   (.. e -target -value))
 
@@ -73,6 +83,15 @@
      [message-input (str "сообщение в " room) #(store/say! room %)]]
     [:div.placeholder "выберите комнату слева"]))
 
+(defn- dialog-view [{:keys [dialogs nick]}]
+  (let [{peer :nick :keys [messages]} (get dialogs @dialog)]
+    [:div.chat
+     [:header
+      [:h2 "лично: " peer]
+      [:button {:on-click #(reset! dialog nil)} "закрыть"]]
+     [message-list messages nick]
+     [message-input (str "сообщение для " peer) #(store/pm! peer %)]]))
+
 (defn- new-room []
   (let [room (r/atom "")]
     (fn []
@@ -99,7 +118,7 @@
         ^{:key rk}
         [:li {:class [(when (contains? joined rk) "joined")
                       (when (= rk current) "active")]
-              :on-click #(store/select-room! room)}
+              :on-click #(open-room! room)}
          room])])])
 
 (defn- online-block [{:keys [online nick]}]
@@ -108,11 +127,25 @@
    [:ul
     (for [user online]
       ^{:key user}
-      [:li (if (= user nick) [:b user " (вы)"] user)])]])
+      (if (= user nick)
+        [:li [:b user " (вы)"]]
+        [:li {:on-click #(open-dialog! user)} user]))]])
+
+(defn- dialogs-block [{:keys [dialogs]}]
+  (when (seq dialogs)
+    [:div.block
+     [:h3 "Личные"]
+     [:ul
+      (for [[k {peer :nick}] (sort-by key dialogs)]
+        ^{:key k}
+        [:li {:class (when (= k @dialog) "active")
+              :on-click #(reset! dialog k)}
+         peer])]]))
 
 (defn- sidebar [s]
   [:aside.sidebar
    [rooms-block s]
+   [dialogs-block s]
    [online-block s]])
 
 (defn- main-screen [{:keys [nick] :as s}]
@@ -120,11 +153,16 @@
    [:header.top
     [:span.title "Мессенджер"]
     [:span.me nick]
-    [:button {:on-click #(store/logout!)} "выйти"]]
+    [:button {:on-click (fn []
+                          (reset! dialog nil)
+                          (store/logout!))}
+     "выйти"]]
    [:div.layout
     [sidebar s]
     [:section.content
-     [room-view s]]]])
+     (if @dialog
+       [dialog-view s]
+       [room-view s])]]])
 
 (defn app []
   (let [s @store/app]
