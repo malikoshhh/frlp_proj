@@ -31,6 +31,16 @@ issue(T,_,_,_,_,1,"капс") :-
     length(Letters,N), N >= 10, include(upper,Letters,Upper), length(Upper,K), K*10 >= N*9.
 issue(_,_,Hosts,Policy,_,2,"запрещённая ссылка") :-
     once((member(H,Hosts),blocked(Policy,H))).
+issue(_,_,Hosts,_,Recent,3,"рассылка ссылок") :-
+    Hosts \== [], maplist(link_count,Recent,Counts), sum_list(Counts,Old),
+    length(Hosts,Now), Old+Now >= 3.
+issue(_,L,_,_,Recent,2,"повтор") :-
+    include(same(L),Recent,Matches), length(Matches,N), N >= 2.
+issue(_,_,_,_,Recent,2,"флуд") :-
+    include(fast,Recent,Fast), length(Fast,N), N >= 4.
 
 alpha(C) :- code_type(C,alpha).
 upper(C) :- code_type(C,upper).
+fast(item(Age,_,_)) :- Age =< 3.
+same(L,item(_,L,_)).
+link_count(item(_,_,Count),Count).
