@@ -14,6 +14,7 @@
    :joined {}
    :current nil
    :history {}
+   :dialogs {}
    :notices []})
 
 (defn ->key [s]
@@ -79,6 +80,14 @@
               (:history state))
       (assoc :history {})))
 
+(defn- open-dialog [state nick]
+  (update-in state [:dialogs (->key nick)] #(or % {:nick nick :messages []})))
+
+(defn- on-pm [state from to text]
+  (let [peer (if (me? state from) to from)]
+    (-> (open-dialog state peer)
+        (update-in [:dialogs (->key peer) :messages] append (message from text)))))
+
 (defn- on-ok [state text]
   (let [login (re-matches #"привет, (\S+)" text)
         again (re-matches #"вы уже в комнате (\S+)" text)]
@@ -120,4 +129,6 @@
     :users (apply on-users state args)
     :msg (apply on-msg state args)
     :hist (apply on-hist state args)
+    :pm (apply on-pm state args)
+    :open-dialog (open-dialog state (first args))
     state))
