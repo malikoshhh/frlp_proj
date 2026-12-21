@@ -61,3 +61,16 @@
 
 (defn pm! [nick text]
   (send! (commands/pm nick text)))
+
+(def refresh-ms 5000)
+
+(defn- refresh! []
+  (when (= :online (:status @app))
+    (send! commands/online)
+    (send! commands/rooms)))
+
+(defonce refresher (atom nil))
+
+(defn start! []
+  (when-not @refresher
+    (reset! refresher (js/setInterval refresh! refresh-ms))))
