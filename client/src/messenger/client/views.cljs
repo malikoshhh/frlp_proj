@@ -1,5 +1,6 @@
 (ns messenger.client.views
-  (:require [reagent.core :as r]
+  (:require [clojure.string :as str]
+            [reagent.core :as r]
             [messenger.client.commands :as commands]
             [messenger.client.state :as state]
             [messenger.client.store :as store]))
@@ -28,6 +29,48 @@
            [:div.hint "одно слово из букв, цифр, _ или -, до 20 символов"])
          (when error
            [:div.error error])]))))
+
+(defn- message-list []
+  (let [node (atom nil)
+        scroll! (fn [_]
+                  (when-let [n @node]
+                    (set! (.-scrollTop n) (.-scrollHeight n))))]
+    (r/create-class
+     {:component-did-mount scroll!
+      :component-did-update scroll!
+      :reagent-render
+      (fn [msgs nick]
+        [:div.messages {:ref #(reset! node %)}
+         (if (empty? msgs)
+           [:p.empty "сообщений пока нет"]
+           (for [[i {:keys [from text]}] (map-indexed vector msgs)]
+             ^{:key i}
+             [:div.message {:class (when (= from nick) "mine")}
+              [:span.from from]
+              [:span.text text]]))])})))
+
+(defn- message-input []
+  (let [text (r/atom "")]
+    (fn [placeholder on-send]
+      [:form.send {:on-submit (fn [e]
+                                (.preventDefault e)
+                                (when-not (str/blank? @text)
+                                  (on-send (str/trim @text))
+                                  (reset! text "")))}
+       [:input {:placeholder placeholder
+                :value @text
+                :on-change #(reset! text (value %))}]
+       [:button {:type "submit"} "отправить"]])))
+
+(defn- room-view [{:keys [joined current nick]}]
+  (if-let [{room :name :keys [members messages]} (get joined current)]
+    [:div.chat
+     [:header
+      [:h2 room]
+      [:span.members (str/join ", " (sort members))]]
+     [message-list messages nick]
+     [message-input (str "сообщение в " room) #(store/say! room %)]]
+    [:div.placeholder "выберите комнату слева"]))
 
 (defn- rooms-block [{:keys [rooms joined current]}]
   [:div.block
@@ -63,7 +106,9 @@
     [:span.me nick]
     [:button {:on-click #(store/logout!)} "выйти"]]
    [:div.layout
-    [sidebar s]]])
+    [sidebar s]
+    [:section.content
+     [room-view s]]]])
 
 (defn app []
   (let [s @store/app]
