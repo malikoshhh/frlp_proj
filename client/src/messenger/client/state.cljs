@@ -136,11 +136,9 @@
 
 (defn requests [state [type & args]]
   (case type
-    :ok (let [text (first args)]
-          (cond
-            (re-matches #"привет, \S+" text) [commands/rooms commands/online]
-            (re-matches #"вы уже в комнате \S+" text) [commands/who commands/history]
-            :else []))
+    :ok (if (re-matches #"привет, \S+" (first args))
+          [commands/rooms commands/online]
+          [])
     :join (if (me? state (second args))
             [commands/who commands/history commands/rooms]
             [])

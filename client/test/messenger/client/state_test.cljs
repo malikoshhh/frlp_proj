@@ -75,6 +75,5 @@
   (is (= ["кто в комнате" "покажи историю" "список комнат"]
          (state/requests logged-in [:join "книги" "Вася"])))
   (is (= [] (state/requests logged-in [:join "книги" "Петя"])))
-  (is (= ["кто в комнате" "покажи историю"]
-         (state/requests logged-in [:ok "вы уже в комнате книги"])))
+  (is (= [] (state/requests logged-in [:ok "вы уже в комнате книги"])))
   (is (= [] (state/requests logged-in [:msg "книги" "Петя" "привет"]))))
