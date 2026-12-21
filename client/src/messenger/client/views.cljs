@@ -1,6 +1,7 @@
 (ns messenger.client.views
   (:require [reagent.core :as r]
             [messenger.client.commands :as commands]
+            [messenger.client.state :as state]
             [messenger.client.store :as store]))
 
 (defn- value [e]
@@ -28,12 +29,41 @@
          (when error
            [:div.error error])]))))
 
-(defn- main-screen [{:keys [nick]}]
+(defn- rooms-block [{:keys [rooms joined current]}]
+  [:div.block
+   [:h3 "Комнаты"]
+   (if (empty? rooms)
+     [:p.empty "комнат пока нет"]
+     [:ul
+      (for [room rooms
+            :let [rk (state/->key room)]]
+        ^{:key rk}
+        [:li {:class [(when (contains? joined rk) "joined")
+                      (when (= rk current) "active")]
+              :on-click #(store/select-room! room)}
+         room])])])
+
+(defn- online-block [{:keys [online nick]}]
+  [:div.block
+   [:h3 "В сети"]
+   [:ul
+    (for [user online]
+      ^{:key user}
+      [:li (if (= user nick) [:b user " (вы)"] user)])]])
+
+(defn- sidebar [s]
+  [:aside.sidebar
+   [rooms-block s]
+   [online-block s]])
+
+(defn- main-screen [{:keys [nick] :as s}]
   [:div.main
    [:header.top
     [:span.title "Мессенджер"]
     [:span.me nick]
-    [:button {:on-click #(store/logout!)} "выйти"]]])
+    [:button {:on-click #(store/logout!)} "выйти"]]
+   [:div.layout
+    [sidebar s]]])
 
 (defn app []
   (let [s @store/app]
