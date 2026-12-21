@@ -67,14 +67,30 @@
     [:div.chat
      [:header
       [:h2 room]
-      [:span.members (str/join ", " (sort members))]]
+      [:span.members (str/join ", " (sort members))]
+      [:button {:on-click #(store/leave-room! room)} "выйти из комнаты"]]
      [message-list messages nick]
      [message-input (str "сообщение в " room) #(store/say! room %)]]
     [:div.placeholder "выберите комнату слева"]))
 
+(defn- new-room []
+  (let [room (r/atom "")]
+    (fn []
+      (let [ok? (commands/valid-name? @room)]
+        [:form.new-room {:on-submit (fn [e]
+                                      (.preventDefault e)
+                                      (when ok?
+                                        (store/create-room! @room)
+                                        (reset! room "")))}
+         [:input {:placeholder "новая комната"
+                  :value @room
+                  :on-change #(reset! room (value %))}]
+         [:button {:type "submit" :disabled (not ok?)} "+"]]))))
+
 (defn- rooms-block [{:keys [rooms joined current]}]
   [:div.block
    [:h3 "Комнаты"]
+   [new-room]
    (if (empty? rooms)
      [:p.empty "комнат пока нет"]
      [:ul
