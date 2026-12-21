@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]))
 
 (def notices-limit 30)
+(def messages-limit 200)
 
 (def initial
   {:status :offline
@@ -12,6 +13,7 @@
    :rooms []
    :joined {}
    :current nil
+   :history {}
    :notices []})
 
 (defn ->key [s]
@@ -22,6 +24,12 @@
 
 (defn- notice [state type text]
   (update state :notices #(vec (take-last notices-limit (conj % {:type type :text text})))))
+
+(defn- append [msgs msg]
+  (vec (take-last messages-limit (conj (or msgs []) msg))))
+
+(defn- message [from text]
+  {:from from :text text})
 
 (defn- room [room-name]
   {:name room-name :members #{} :messages []})
@@ -56,6 +64,21 @@
     (cond-> state
       (joined? state rk) (assoc-in [:joined rk :members] (set nicks)))))
 
+(defn- on-msg [state room-name from text]
+  (let [rk (->key room-name)]
+    (cond-> state
+      (joined? state rk) (update-in [:joined rk :messages] append (message from text)))))
+
+(defn- on-hist [state room-name from text]
+  (update-in state [:history (->key room-name)] append (message from text)))
+
+(defn- flush-history [state]
+  (-> (reduce (fn [s [rk msgs]]
+                (cond-> s (joined? s rk) (assoc-in [:joined rk :messages] msgs)))
+              state
+              (:history state))
+      (assoc :history {})))
+
 (defn- on-ok [state text]
   (let [login (re-matches #"привет, (\S+)" text)
         again (re-matches #"вы уже в комнате (\S+)" text)]
@@ -65,6 +88,8 @@
 
       again (-> (enter state (second again))
                 (notice :ok text))
+
+      (re-matches #"сообщений: \d+" text) (flush-history state)
 
       :else (notice state :ok text))))
 
@@ -93,4 +118,6 @@
     :join (apply on-join state args)
     :leave (apply on-leave state args)
     :users (apply on-users state args)
+    :msg (apply on-msg state args)
+    :hist (apply on-hist state args)
     state))
