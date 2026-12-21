@@ -13,6 +13,14 @@ event(admin(R,N,S))   --> "ADMIN ", name(R), " ", name(N), " ", status(S).
 event(msg(R,N,Text))  --> "MSG ", name(R), " ", name(N), ": ", rest(Text).
 event(users(R,Ns))    --> "USERS ", name(R), names(Ns).
 
+event(policy(R,O,M,A,L,F)) -->
+    "POLICY ", name(R), " ", name(O), " ", name(M), " ", csv(A), " ", csv(L), " ", csv(F).
+event(restore(R,N,P,At)) -->
+    "RESTORE ", name(R), " ", name(N), " ", integer(P), " ", integer(At).
+event(reset(R,N)) --> "RESET ", name(R), " ", name(N).
+
+csv(List) --> name(S), { (S == "-" -> List=[] ; split_string(S,",","",List)) }.
+
 status(on) --> "on".
 status(off) --> "off".
 names([N|Ns]) --> " ", name(N), names(Ns).
