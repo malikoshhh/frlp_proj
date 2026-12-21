@@ -69,3 +69,12 @@
     (is (= [{:type :err :text "вы не в комнате"} {:type :ok :text "пока"}] (:notices s))))
   (is (= state/notices-limit
          (count (:notices (apply run logged-in (repeat 50 "ERR нет")))))))
+
+(deftest requests-test
+  (is (= ["список комнат" "кто онлайн"] (state/requests logged-in [:ok "привет, Вася"])))
+  (is (= ["кто в комнате" "покажи историю" "список комнат"]
+         (state/requests logged-in [:join "книги" "Вася"])))
+  (is (= [] (state/requests logged-in [:join "книги" "Петя"])))
+  (is (= ["кто в комнате" "покажи историю"]
+         (state/requests logged-in [:ok "вы уже в комнате книги"])))
+  (is (= [] (state/requests logged-in [:msg "книги" "Петя" "привет"]))))

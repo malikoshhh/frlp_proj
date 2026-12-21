@@ -1,5 +1,6 @@
 (ns messenger.client.state
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [messenger.client.commands :as commands]))
 
 (def notices-limit 30)
 (def messages-limit 200)
@@ -132,3 +133,15 @@
     :pm (apply on-pm state args)
     :open-dialog (open-dialog state (first args))
     state))
+
+(defn requests [state [type & args]]
+  (case type
+    :ok (let [text (first args)]
+          (cond
+            (re-matches #"привет, \S+" text) [commands/rooms commands/online]
+            (re-matches #"вы уже в комнате \S+" text) [commands/who commands/history]
+            :else []))
+    :join (if (me? state (second args))
+            [commands/who commands/history commands/rooms]
+            [])
+    []))
