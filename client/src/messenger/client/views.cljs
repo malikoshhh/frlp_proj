@@ -92,6 +92,15 @@
      [message-list messages nick]
      [message-input (str "сообщение для " peer) #(store/pm! peer %)]]))
 
+(defn- server-panel [{:keys [notices]}]
+  [:aside.server
+   [:h3 "Сервер"]
+   [:div.notices
+    (for [[i {:keys [type text]}] (map-indexed vector (reverse notices))]
+      ^{:key i}
+      [:div.notice {:class (name type)} text])]
+   [message-input "команда, например: помощь" store/send!]])
+
 (defn- new-room []
   (let [room (r/atom "")]
     (fn []
@@ -162,7 +171,8 @@
     [:section.content
      (if @dialog
        [dialog-view s]
-       [room-view s])]]])
+       [room-view s])]
+    [server-panel s]]])
 
 (defn app []
   (let [s @store/app]
